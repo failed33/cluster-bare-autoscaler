@@ -10,6 +10,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/metrics/pkg/client/clientset/versioned"
 	"log/slog"
+	"slices"
 )
 
 type ResourceAwareScaleDown struct {
@@ -30,6 +31,20 @@ func (r *ResourceAwareScaleDown) ShouldScaleDown(ctx context.Context, nodeName s
 	if err != nil {
 		return false, fmt.Errorf("listing pods: %w", err)
 	}
+
+	// Disabled nodes are excluded from resource math, together with the pods bound to them.
+	disabled := make(map[string]bool)
+	nodes = slices.DeleteFunc(nodes, func(node v1.Node) bool {
+		if node.Labels[r.Cfg.NodeLabels.Disabled] != "true" {
+			return false
+		}
+		slog.Debug("Skipping node due to DisabledLabel set", "node", node.Name)
+		disabled[node.Name] = true
+		return true
+	})
+	pods = slices.DeleteFunc(pods, func(pod v1.Pod) bool {
+		return disabled[pod.Spec.NodeName]
+	})
 
 	nodeUsages, err := r.MetricsClient.MetricsV1beta1().NodeMetricses().List(ctx, metav1.ListOptions{})
 	if err != nil {
