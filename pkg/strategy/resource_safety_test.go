@@ -43,3 +43,33 @@ func TestMissingLoadIsNotAnIdleNode(t *testing.T) {
 	_, _, err := u.FetchClusterLoads(context.Background(), []string{"missing"})
 	require.Error(t, err)
 }
+func TestDisabledNodeIsExcludedFromResourceMath(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		disabled bool
+		want     bool
+	}{
+		{name: "disabled node without metrics is skipped", disabled: true, want: true},
+		{name: "unlabelled node without metrics blocks scale-down", disabled: false, want: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			offline := newNode("offline", "16", "64Gi")
+			if tc.disabled {
+				offline.Labels = map[string]string{"cba.dev/disabled": "true"}
+			}
+			s := &ResourceAwareScaleDown{
+				Cfg: &config.Config{NodeLabels: config.NodeLabelConfig{Disabled: "cba.dev/disabled"}},
+				NodeLister: func(context.Context) ([]v1.Node, error) {
+					return []v1.Node{newNode("node1", "4", "8Gi"), newNode("node2", "4", "8Gi"), offline}, nil
+				},
+				PodLister: func(context.Context) ([]v1.Pod, error) {
+					return []v1.Pod{newPod("stuck", "8", "32Gi", "offline")}, nil
+				},
+				MetricsClient: idleMetrics(),
+			}
+			ok, err := s.ShouldScaleDown(context.Background(), "node2")
+			require.NoError(t, err)
+			require.Equal(t, tc.want, ok)
+		})
+	}
+}

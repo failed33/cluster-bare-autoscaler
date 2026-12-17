@@ -24,7 +24,7 @@ or subscribe to [RSS](https://maciej.lasyk.info/tag/cluster-bare-autoscaler/rss/
   - Per-node boot/shutdown cooldowns
 - Node eligibility & label semantics
     - Managed: nodes with `cba.dev/is-managed` are in scope
-    - Disabled: nodes with `cba.dev/disabled` are fully **excluded** from operations **and** from cluster-wide load math
+    - Disabled: nodes with `cba.dev/disabled` are fully **excluded** from operations **and** from cluster-wide load and resource math
     - ignoreLabels: presence/value rules exclude nodes from **operations** (scale/rotate), but they **still contribute** to aggregate load
 - Safe cordon and drain using Kubernetes eviction API
 - Wake-on-LAN support for powering on bare-metal machines
@@ -79,7 +79,7 @@ or subscribe to [RSS](https://maciej.lasyk.info/tag/cluster-bare-autoscaler/rss/
 **Labels**
 
 - `cba.dev/is-managed: "true"` — marks a node as managed by CBA (membership).
-- `cba.dev/disabled: "true"` — **hard opt-out**: node is excluded from **all actions** and from **cluster-wide load math**.
+- `cba.dev/disabled: "true"` — **hard opt-out**: node is excluded from **all actions** and from **cluster-wide load and resource math** (pods bound to it are not counted, and missing metrics do not block scale-down).
 - `ignoreLabels` (in `config.yaml`) — **soft ignore**: nodes matching these presence/value rules are **not acted upon** (no scale/rotate), but **do** count toward cluster-wide load.
 - `loadAverageStrategy.excludeFromAggregateLabels` (in `config.yaml`) — **math-only exclude**: nodes matching these labels are **not counted** in cluster-wide load, but can still be acted upon unless also ignored/disabled.
     - **Recommended default** (set in your config): exclude control-plane/master from aggregate load:
